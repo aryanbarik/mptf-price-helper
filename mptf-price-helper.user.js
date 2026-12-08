@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.3
+// @version      1.3.4
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -99,6 +99,8 @@ class UIService{
         const styleButton = link => {
             link.className = buttonClasses;
             link.classList.add('eeek-market-button');
+            const referenceHeight = referenceButton.getBoundingClientRect().height;
+            if (referenceHeight > 0) link.style.height = `${referenceHeight}px`;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
         };
@@ -449,6 +451,11 @@ App.init()
 
 GM_addStyle(`
 .eeek-market-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    vertical-align: middle;
     margin: 0 0.25em 0.25em;
 }
 
