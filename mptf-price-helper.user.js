@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.4
+// @version      1.3.5
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -9,6 +9,8 @@
 // @updateURL https://raw.githubusercontent.com/aryanbarik/mptf-price-helper/main/mptf-price-helper.user.js
 // @downloadURL https://raw.githubusercontent.com/aryanbarik/mptf-price-helper/main/mptf-price-helper.user.js
 // @grant GM_addStyle
+// @grant GM_xmlhttpRequest
+// @connect schema.autobot.tf
 // ==/UserScript==
 
 //Config. Don't change anything unless you know what you're doing
@@ -78,6 +80,48 @@ class ApiService {
     }
 }
 
+class ManncoLinkService {
+    static async getItemName(sku) {
+        return new Promise((resolve, reject) => GM_xmlhttpRequest({
+            method: 'GET',
+            url: `https://schema.autobot.tf/getName/fromSku/${encodeURIComponent(sku)}?proper=true`,
+            responseType: 'json',
+            timeout: 10000,
+            onload: response => {
+                const data = response.response;
+                if (response.status === 200 && data?.success && typeof data.name === 'string') {
+                    resolve(data.name);
+                } else reject(new Error('Could not resolve the Mannco.store item name.'));
+            },
+            onerror: () => reject(new Error('Item schema request failed.')),
+            ontimeout: () => reject(new Error('Item schema request timed out.')),
+        }));
+    }
+
+    static buildUrl(itemName, baseName = null) {
+        // The schema replaces "Unusual" with the effect; Mannco keeps both.
+        if (baseName?.includes('Unusual ')) {
+            const plainName = baseName.slice(baseName.indexOf('Unusual ') + 'Unusual '.length);
+            if (itemName.endsWith(plainName)) {
+                itemName = `${itemName.slice(0, -plainName.length)}Unusual ${plainName}`;
+            }
+        }
+        const slug = itemName.replace(/Strange\(e\)/g, 'Strange')
+            .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        return `https://mannco.store/item/440-${slug}`;
+    }
+
+    static async getUrl(sku) {
+        const baseSku = sku.split(';').filter(part => !/^u\d+$/.test(part)).join(';');
+        const [name, baseName] = await Promise.all([
+            this.getItemName(sku),
+            baseSku !== sku ? this.getItemName(baseSku) : Promise.resolve(null),
+        ]);
+        return this.buildUrl(name, baseName);
+    }
+}
+
 //Creates table, fills it with relevant data. This one will call API
 class UIService{
     constructor() {
@@ -125,10 +169,34 @@ class UIService{
         if (!document.querySelector('#eeek-mannco-link')) {
             const manncoLink = document.createElement('a');
             manncoLink.id = 'eeek-mannco-link';
-            manncoLink.href = 'https://mannco.store/tf2';
             manncoLink.textContent = 'Mannco.store';
             styleButton(manncoLink);
             referenceButton.after(manncoLink);
+            const sku = decodeURIComponent(window.location.pathname.split('/').pop());
+            let loading = false;
+            const loadLink = async () => {
+                if (loading) return;
+                loading = true;
+                manncoLink.setAttribute('aria-disabled', 'true');
+                manncoLink.title = 'Loading Mannco.store item link…';
+                try {
+                    manncoLink.href = await ManncoLinkService.getUrl(sku);
+                    manncoLink.title = 'View this item on Mannco.store';
+                } catch (error) {
+                    manncoLink.title = 'Could not load the item link. Click to retry.';
+                    Logger.log(error.message);
+                } finally {
+                    loading = false;
+                    manncoLink.removeAttribute('aria-disabled');
+                }
+            };
+            manncoLink.addEventListener('click', event => {
+                if (!manncoLink.hasAttribute('href')) {
+                    event.preventDefault();
+                    loadLink();
+                }
+            });
+            loadLink();
         }
     }
 
