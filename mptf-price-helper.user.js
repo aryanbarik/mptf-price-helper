@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.2
+// @version      1.3.3
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -111,7 +111,7 @@ class UIService{
             const itemName = document.querySelector('meta[property="og:title"]')?.content;
             if (itemName) {
                 steamLink = document.createElement('a');
-                steamLink.href = `https://steamcommunity.com/market/search?appid=440&q=${encodeURIComponent(itemName)}`;
+                steamLink.href = `https://steamcommunity.com/market/listings/440/${encodeURIComponent(itemName)}`;
                 referenceButton.after(steamLink);
             }
         }
