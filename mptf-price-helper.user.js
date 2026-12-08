@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.1
+// @version      1.3.2
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -83,6 +83,51 @@ class UIService{
     constructor() {
         this.rows = [];
         this.ready = false;
+    }
+
+    static addMarketButtons() {
+        const links = Array.from(document.querySelectorAll('a[href]'));
+        const backpackLink = links.find(link => {
+            const url = new URL(link.href, window.location.href);
+            return url.hostname === 'backpack.tf' || url.hostname.endsWith('.backpack.tf');
+        });
+        if (!backpackLink) return;
+
+        const referenceButton = backpackLink.closest('.btn') || backpackLink;
+        const buttonClasses = referenceButton.classList.contains('btn')
+            ? referenceButton.className : 'btn btn-info';
+        const styleButton = link => {
+            link.className = buttonClasses;
+            link.classList.add('eeek-market-button');
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        };
+
+        let steamLink = links.find(link => {
+            const url = new URL(link.href, window.location.href);
+            return url.hostname === 'steamcommunity.com' && url.pathname.startsWith('/market/');
+        });
+        if (!steamLink) {
+            const itemName = document.querySelector('meta[property="og:title"]')?.content;
+            if (itemName) {
+                steamLink = document.createElement('a');
+                steamLink.href = `https://steamcommunity.com/market/search?appid=440&q=${encodeURIComponent(itemName)}`;
+                referenceButton.after(steamLink);
+            }
+        }
+        if (steamLink) {
+            steamLink.textContent = 'Steam Community Market';
+            styleButton(steamLink);
+        }
+
+        if (!document.querySelector('#eeek-mannco-link')) {
+            const manncoLink = document.createElement('a');
+            manncoLink.id = 'eeek-mannco-link';
+            manncoLink.href = 'https://mannco.store/tf2';
+            manncoLink.textContent = 'Mannco.store';
+            styleButton(manncoLink);
+            referenceButton.after(manncoLink);
+        }
     }
 
     getDatesArray() {
@@ -389,6 +434,7 @@ class DatesController {
 //Main class
 class App {
     static async init() {
+        UIService.addMarketButtons();
         if (Config.unusualOnly & !PageReady.isUnusual()) {
             return Logger.log('The page is not unusual. Ain\'t loading the script');
         }
@@ -402,6 +448,10 @@ class App {
 App.init()
 
 GM_addStyle(`
+.eeek-market-button {
+    margin: 0 0.25em 0.25em;
+}
+
 .eeek-table table,
 .eeek-table th,
 .eeek-table td {
