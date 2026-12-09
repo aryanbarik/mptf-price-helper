@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.6
+// @version      1.3.7
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -80,6 +80,21 @@ class ApiService {
     }
 }
 
+function normalizeMarketItemName(itemName) {
+    // Named cases omit series numbers on Steam and Mannco; numbered crates keep theirs.
+    return itemName.replace(/(\bCase)\s+#\d+\s*$/i, '$1');
+}
+
+function normalizeSteamListingUrl(href) {
+    const url = new URL(href);
+    const prefix = '/market/listings/440/';
+    if (url.hostname === 'steamcommunity.com' && url.pathname.startsWith(prefix)) {
+        const name = decodeURIComponent(url.pathname.slice(prefix.length));
+        url.pathname = prefix + encodeURIComponent(normalizeMarketItemName(name));
+    }
+    return url.href;
+}
+
 class ManncoLinkService {
     static async getItemName(sku) {
         return new Promise((resolve, reject) => GM_xmlhttpRequest({
@@ -99,8 +114,7 @@ class ManncoLinkService {
     }
 
     static buildUrl(itemName, baseName = null) {
-        // Mannco omits series suffixes on named cases; numbered crates retain theirs.
-        itemName = itemName.replace(/(\bCase)\s+#\d+\s*$/i, '$1');
+        itemName = normalizeMarketItemName(itemName);
         // The schema replaces "Unusual" with the effect; Mannco keeps both.
         if (baseName?.includes('Unusual ')) {
             const plainName = baseName.slice(baseName.indexOf('Unusual ') + 'Unusual '.length);
@@ -164,6 +178,7 @@ class UIService{
             }
         }
         if (steamLink) {
+            steamLink.href = normalizeSteamListingUrl(steamLink.href);
             steamLink.textContent = 'Steam Community Market';
             styleButton(steamLink);
         }

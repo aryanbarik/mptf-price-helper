@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../mptf-price-helper.user.js'), 'utf8');
-const serviceSource = source.slice(source.indexOf('class ManncoLinkService'), source.indexOf('//Creates table, fills it with relevant data.'));
+const serviceSource = source.slice(source.indexOf('function normalizeMarketItemName'), source.indexOf('//Creates table, fills it with relevant data.'));
 function service(request = () => {throw Error('Unexpected request');}) {
     return vm.runInNewContext(serviceSource + '\nManncoLinkService;', {GM_xmlhttpRequest: request});
 }
@@ -59,4 +59,16 @@ test('Jungle Jackpot SKU resolves to the case page without changing the lookup S
     });
     assert.equal(await links.getUrl('5883;6;c109'), 'https://mannco.store/item/440-jungle-jackpot-war-paint-case');
     assert.equal(requestedSku, '5883;6;c109');
+});
+
+test('Steam named case links drop series numbers and preserve filters', () => {
+    const normalize = vm.runInNewContext(serviceSource + '\nnormalizeSteamListingUrl;', {URL});
+    assert.equal(normalize('https://steamcommunity.com/market/listings/440/Jungle%20Jackpot%20War%20Paint%20Case%20%23109'),
+        'https://steamcommunity.com/market/listings/440/Jungle%20Jackpot%20War%20Paint%20Case');
+    assert.equal(normalize('https://steamcommunity.com/market/listings/440/Winter%202025%20Cosmetic%20Case%20%23150?filter=test'),
+        'https://steamcommunity.com/market/listings/440/Winter%202025%20Cosmetic%20Case?filter=test');
+    assert.equal(normalize('https://steamcommunity.com/market/listings/440/Mann%20Co.%20Supply%20Crate%20%231'),
+        'https://steamcommunity.com/market/listings/440/Mann%20Co.%20Supply%20Crate%20%231');
+    assert.equal(normalize('https://steamcommunity.com/market/listings/440/Strange%20Team%20Charged%20War%20Paint%20(Minimal%20Wear)'),
+        'https://steamcommunity.com/market/listings/440/Strange%20Team%20Charged%20War%20Paint%20(Minimal%20Wear)');
 });
