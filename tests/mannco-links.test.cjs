@@ -40,3 +40,23 @@ test('failed schema lookups reject instead of sending users to the marketplace h
     const links = service(options => options.onload({status: 200, response: {success: false}}));
     await assert.rejects(links.getUrl('17428;11;w2;pk428'), /Could not resolve/);
 });
+
+test('named cases omit schema series numbers without changing numbered crates', () => {
+    const links = service();
+    assert.equal(links.buildUrl('Jungle Jackpot War Paint Case #109'),
+        'https://mannco.store/item/440-jungle-jackpot-war-paint-case');
+    assert.equal(links.buildUrl('Winter 2025 Cosmetic Case #150'),
+        'https://mannco.store/item/440-winter-2025-cosmetic-case');
+    assert.equal(links.buildUrl('Mann Co. Supply Crate #1'),
+        'https://mannco.store/item/440-mann-co-supply-crate-1');
+});
+
+test('Jungle Jackpot SKU resolves to the case page without changing the lookup SKU', async () => {
+    let requestedSku;
+    const links = service(options => {
+        requestedSku = decodeURIComponent(options.url.split('/').pop().split('?')[0]);
+        options.onload({status: 200, response: {success: true, name: 'Jungle Jackpot War Paint Case #109'}});
+    });
+    assert.equal(await links.getUrl('5883;6;c109'), 'https://mannco.store/item/440-jungle-jackpot-war-paint-case');
+    assert.equal(requestedSku, '5883;6;c109');
+});

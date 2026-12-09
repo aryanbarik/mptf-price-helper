@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.5
+// @version      1.3.6
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -99,6 +99,8 @@ class ManncoLinkService {
     }
 
     static buildUrl(itemName, baseName = null) {
+        // Mannco omits series suffixes on named cases; numbered crates retain theirs.
+        itemName = itemName.replace(/(\bCase)\s+#\d+\s*$/i, '$1');
         // The schema replaces "Unusual" with the effect; Mannco keeps both.
         if (baseName?.includes('Unusual ')) {
             const plainName = baseName.slice(baseName.indexOf('Unusual ') + 'Unusual '.length);
