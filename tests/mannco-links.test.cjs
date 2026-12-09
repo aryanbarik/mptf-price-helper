@@ -72,3 +72,18 @@ test('Steam named case links drop series numbers and preserve filters', () => {
     assert.equal(normalize('https://steamcommunity.com/market/listings/440/Strange%20Team%20Charged%20War%20Paint%20(Minimal%20Wear)'),
         'https://steamcommunity.com/market/listings/440/Strange%20Team%20Charged%20War%20Paint%20(Minimal%20Wear)');
 });
+
+test('Steam kit links restore Killstreak for all three tiers using the SKU', () => {
+    const normalize = vm.runInNewContext(serviceSource + '\nnormalizeSteamListingUrl;', {URL});
+    const prefix = 'https://steamcommunity.com/market/listings/440/';
+    for (const [tier, shortName, fullName] of [
+        [1, 'Shotgun Kit', 'Killstreak Shotgun Kit'],
+        [2, 'Specialized Rocket Launcher Kit', 'Specialized Killstreak Rocket Launcher Kit'],
+        [3, 'Professional Shotgun Kit', 'Professional Killstreak Shotgun Kit'],
+        [3, 'Professional Shotgun Kit Fabricator', 'Professional Killstreak Shotgun Kit Fabricator'],
+    ]) {
+        assert.equal(decodeURIComponent(normalize(prefix + encodeURIComponent(shortName), `6526;6;uncraftable;kt-${tier};td-199`)), prefix + fullName);
+        assert.equal(decodeURIComponent(normalize(prefix + encodeURIComponent(fullName), `6526;6;kt-${tier};td-199`)), prefix + fullName);
+    }
+    assert.equal(decodeURIComponent(normalize(prefix + encodeURIComponent('Non-Craftable Professional Shotgun Kit'), '6526;6;uncraftable;kt-3;td-199')), prefix + 'Professional Killstreak Shotgun Kit');
+});

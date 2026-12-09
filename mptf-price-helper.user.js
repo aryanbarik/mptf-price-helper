@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.7
+// @version      1.3.8
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -85,11 +85,19 @@ function normalizeMarketItemName(itemName) {
     return itemName.replace(/(\bCase)\s+#\d+\s*$/i, '$1');
 }
 
-function normalizeSteamListingUrl(href) {
+function normalizeSteamListingUrl(href, sku = '') {
     const url = new URL(href);
     const prefix = '/market/listings/440/';
     if (url.hostname === 'steamcommunity.com' && url.pathname.startsWith(prefix)) {
-        const name = decodeURIComponent(url.pathname.slice(prefix.length));
+        let name = decodeURIComponent(url.pathname.slice(prefix.length));
+        const tier = /(?:^|;)kt-([123])(?:;|$)/.exec(sku)?.[1];
+        if (tier && /\bKit(?: Fabricator)?$/.test(name)) {
+            name = name.replace(/^(?:Non-Craftable|Uncraftable)\s+/, '');
+            if (!/\bKillstreak\b/.test(name)) {
+                const tierPrefix = {'1': '', '2': 'Specialized ', '3': 'Professional '}[tier];
+                name = tierPrefix + 'Killstreak ' + name.replace(/^(?:Professional|Specialized)\s+/, '');
+            }
+        }
         url.pathname = prefix + encodeURIComponent(normalizeMarketItemName(name));
     }
     return url.href;
@@ -178,7 +186,7 @@ class UIService{
             }
         }
         if (steamLink) {
-            steamLink.href = normalizeSteamListingUrl(steamLink.href);
+            steamLink.href = normalizeSteamListingUrl(steamLink.href, decodeURIComponent(window.location.pathname.split('/').pop()));
             steamLink.textContent = 'Steam Community Market';
             styleButton(steamLink);
         }
