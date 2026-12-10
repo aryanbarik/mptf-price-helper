@@ -103,3 +103,15 @@ test('Steam killstreak weapon links put quality first and restore all tiers', ()
         assert.equal(normalize(result, sku), result);
     }
 });
+
+test('Mannco uses Uncraftable and its Crusaders Crossbow spelling for kit links', async () => {
+    const links = service(options => options.onload({status: 200, response: {
+        success: true, name: "Non-Craftable Professional Killstreak Crusader's Crossbow Kit"
+    }}));
+    assert.equal(await links.getUrl('6526;6;uncraftable;kt-3;td-305'),
+        'https://mannco.store/item/440-uncraftable-professional-killstreak-crusaders-crossbow-kit');
+    assert.equal(links.buildUrl('Non-Craftable Specialized Killstreak Shotgun Kit'),
+        'https://mannco.store/item/440-uncraftable-specialized-killstreak-shotgun-kit');
+    assert.equal(links.buildUrl('Professional Killstreak Crusader’s Crossbow Kit'),
+        'https://mannco.store/item/440-professional-killstreak-crusaders-crossbow-kit');
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.9
+// @version      1.3.10
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -137,6 +137,8 @@ class ManncoLinkService {
             }
         }
         const slug = itemName.replace(/Strange\(e\)/g, 'Strange')
+            .replace(/\bNon-Craftable\b/gi, 'Uncraftable')
+            .replace(/\bCrusader['’]s Crossbow\b/gi, 'Crusaders Crossbow')
             .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
             .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         return `https://mannco.store/item/440-${slug}`;
