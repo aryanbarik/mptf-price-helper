@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.8
+// @version      1.3.9
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -91,12 +91,18 @@ function normalizeSteamListingUrl(href, sku = '') {
     if (url.hostname === 'steamcommunity.com' && url.pathname.startsWith(prefix)) {
         let name = decodeURIComponent(url.pathname.slice(prefix.length));
         const tier = /(?:^|;)kt-([123])(?:;|$)/.exec(sku)?.[1];
-        if (tier && /\bKit(?: Fabricator)?$/.test(name)) {
+        if (tier) {
             name = name.replace(/^(?:Non-Craftable|Uncraftable)\s+/, '');
-            if (!/\bKillstreak\b/.test(name)) {
-                const tierPrefix = {'1': '', '2': 'Specialized ', '3': 'Professional '}[tier];
-                name = tierPrefix + 'Killstreak ' + name.replace(/^(?:Professional|Specialized)\s+/, '');
+            const qualities = [];
+            let modifier;
+            // Marketplace can put the tier before quality and omit "Killstreak".
+            while ((modifier = /^(Strange|Genuine|Vintage|Unusual|Haunted|Collector's|Normal|Self-Made|Community|Valve|Festivized|Professional|Specialized|Killstreak)\s+/.exec(name))) {
+                if (!['Professional', 'Specialized', 'Killstreak'].includes(modifier[1]) && !qualities.includes(modifier[1])) qualities.push(modifier[1]);
+                name = name.slice(modifier[0].length);
             }
+            if ((sku.split(';')[1] === '11' || sku.split(';').includes('strange')) && !qualities.includes('Strange')) qualities.unshift('Strange');
+            const tierPrefix = {'1': '', '2': 'Specialized ', '3': 'Professional '}[tier];
+            name = [...qualities, tierPrefix + 'Killstreak ' + name].join(' ');
         }
         url.pathname = prefix + encodeURIComponent(normalizeMarketItemName(name));
     }

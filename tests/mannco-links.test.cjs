@@ -87,3 +87,19 @@ test('Steam kit links restore Killstreak for all three tiers using the SKU', () 
     }
     assert.equal(decodeURIComponent(normalize(prefix + encodeURIComponent('Non-Craftable Professional Shotgun Kit'), '6526;6;uncraftable;kt-3;td-199')), prefix + 'Professional Killstreak Shotgun Kit');
 });
+
+test('Steam killstreak weapon links put quality first and restore all tiers', () => {
+    const normalize = vm.runInNewContext(serviceSource + '\nnormalizeSteamListingUrl;', {URL});
+    const prefix = 'https://steamcommunity.com/market/listings/440/';
+    for (const [sku, input, expected] of [
+        ['426;11;kt-3', 'Professional Strange Eviction Notice', 'Strange Professional Killstreak Eviction Notice'],
+        ['426;11;kt-2', 'Specialized Strange Eviction Notice', 'Strange Specialized Killstreak Eviction Notice'],
+        ['426;11;kt-1', 'Strange Eviction Notice', 'Strange Killstreak Eviction Notice'],
+        ['426;6;kt-3', 'Professional Eviction Notice', 'Professional Killstreak Eviction Notice'],
+        ['426;11;kt-3', 'Eviction Notice', 'Strange Professional Killstreak Eviction Notice'],
+    ]) {
+        const result = normalize(prefix + encodeURIComponent(input), sku);
+        assert.equal(decodeURIComponent(result), prefix + expected);
+        assert.equal(normalize(result, sku), result);
+    }
+});
