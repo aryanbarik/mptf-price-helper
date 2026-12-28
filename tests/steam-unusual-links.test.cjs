@@ -53,3 +53,55 @@ test('items without an effect need no lookup, and failed lookups reject', async 
     assert.deepEqual(requests, []);
     await assert.rejects(links.getUnusualUrl('30658;5;u95'), /Could not resolve/);
 });
+
+test('market buttons share pending lookups and Steam retries without opening a stale link', async () => {
+    const requests = [];
+    const handlers = {};
+    const steam = {
+        href: listing + 'Wrong',
+        classList: {add() {}},
+        removeAttribute(key) { delete this[key]; },
+        setAttribute(key, value) { this[key] = value; },
+        hasAttribute(key) { return key in this; },
+        addEventListener(key, handler) { handlers[key] = handler; },
+    };
+    const backpack = {
+        href: 'https://backpack.tf/',
+        closest() { return this; },
+        classList: {contains: () => false},
+        getBoundingClientRect: () => ({height: 0}),
+        after() {},
+    };
+    const ui = source.slice(source.indexOf('class UIService'), source.indexOf('    getDatesArray()'));
+    vm.runInNewContext(serviceSource + ui + '}\nUIService.addMarketButtons();', {
+        URL, URLSearchParams,
+        window: {location: new URL('https://marketplace.tf/items/tf2/30658;5;u95')},
+        document: {
+            querySelectorAll: () => [backpack, steam],
+            querySelector: () => null,
+            createElement: () => ({...steam, addEventListener() {}}),
+        },
+        Logger: {log() {}},
+        GM_xmlhttpRequest: options => requests.push(options),
+    });
+    const click = () => {
+        let prevented = false;
+        handlers.click({preventDefault() { prevented = true; }});
+        return prevented;
+    };
+    assert.equal(steam.href, undefined);
+    assert.equal(click(), true);
+    assert.equal(requests.length, 2);
+    requests.forEach(request => request.ontimeout());
+    await new Promise(setImmediate);
+    assert.match(steam.title, /retry/);
+    assert.equal(click(), true);
+    assert.equal(requests.length, 4);
+    for (const request of requests.slice(2)) {
+        const sku = decodeURIComponent(new URL(request.url).pathname.split('/').pop());
+        request.onload({status: 200, response: {success: true, name: translator[sku]}});
+    }
+    await new Promise(setImmediate);
+    assert.equal(steam.href, translatorUrl);
+    assert.equal(click(), false);
+});

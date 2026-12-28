@@ -110,7 +110,17 @@ function normalizeSteamListingUrl(href, sku = '') {
 }
 
 class ManncoLinkService {
-    static async getItemName(sku) {
+    static pendingNames = new Map();
+
+    static getItemName(sku) {
+        if (!this.pendingNames.has(sku)) {
+            const request = this.fetchItemName(sku).finally(() => this.pendingNames.delete(sku));
+            this.pendingNames.set(sku, request);
+        }
+        return this.pendingNames.get(sku);
+    }
+
+    static fetchItemName(sku) {
         return new Promise((resolve, reject) => GM_xmlhttpRequest({
             method: 'GET',
             url: `https://schema.autobot.tf/getName/fromSku/${encodeURIComponent(sku)}?proper=true`,
@@ -120,7 +130,7 @@ class ManncoLinkService {
                 const data = response.response;
                 if (response.status === 200 && data?.success && typeof data.name === 'string') {
                     resolve(data.name);
-                } else reject(new Error('Could not resolve the Mannco.store item name.'));
+                } else reject(new Error('Could not resolve the item name.'));
             },
             onerror: () => reject(new Error('Item schema request failed.')),
             ontimeout: () => reject(new Error('Item schema request timed out.')),
@@ -207,6 +217,7 @@ class UIService{
             link.rel = 'noopener noreferrer';
         };
 
+        const sku = decodeURIComponent(window.location.pathname.split('/').pop());
         let steamLink = links.find(link => {
             const url = new URL(link.href, window.location.href);
             return url.hostname === 'steamcommunity.com' && url.pathname.startsWith('/market/');
@@ -220,11 +231,11 @@ class UIService{
             }
         }
         if (steamLink) {
-            const sku = decodeURIComponent(window.location.pathname.split('/').pop());
-            steamLink.href = normalizeSteamListingUrl(steamLink.href, sku);
-            SteamLinkService.getUnusualUrl(sku)
-                .then(url => { if (url) steamLink.href = url; })
-                .catch(error => Logger.log(error.message));
+            if (sku.split(';').some(part => /^u\d+$/.test(part))) {
+                UIService.loadMarketLink(steamLink, 'Steam', () => SteamLinkService.getUnusualUrl(sku));
+            } else {
+                steamLink.href = normalizeSteamListingUrl(steamLink.href, sku);
+            }
             steamLink.textContent = 'Steam Community Market';
             styleButton(steamLink);
         }
@@ -235,32 +246,41 @@ class UIService{
             manncoLink.textContent = 'Mannco.store';
             styleButton(manncoLink);
             referenceButton.after(manncoLink);
-            const sku = decodeURIComponent(window.location.pathname.split('/').pop());
-            let loading = false;
-            const loadLink = async () => {
-                if (loading) return;
-                loading = true;
-                manncoLink.setAttribute('aria-disabled', 'true');
-                manncoLink.title = 'Loading Mannco.store item link…';
-                try {
-                    manncoLink.href = await ManncoLinkService.getUrl(sku);
-                    manncoLink.title = 'View this item on Mannco.store';
-                } catch (error) {
-                    manncoLink.title = 'Could not load the item link. Click to retry.';
-                    Logger.log(error.message);
-                } finally {
-                    loading = false;
-                    manncoLink.removeAttribute('aria-disabled');
-                }
-            };
-            manncoLink.addEventListener('click', event => {
-                if (!manncoLink.hasAttribute('href')) {
-                    event.preventDefault();
-                    loadLink();
-                }
-            });
-            loadLink();
+            UIService.loadMarketLink(manncoLink, 'Mannco.store', () => ManncoLinkService.getUrl(sku));
         }
+    }
+
+    static loadMarketLink(link, market, resolveUrl) {
+        link.removeAttribute('href');
+        link.tabIndex = 0;
+        let loading = false;
+        const load = async () => {
+            if (loading) return;
+            loading = true;
+            link.setAttribute('aria-disabled', 'true');
+            link.title = `Loading ${market} item link…`;
+            try {
+                link.href = await resolveUrl();
+                link.title = `View this item on ${market}`;
+            } catch (error) {
+                link.title = 'Could not load the item link. Click to retry.';
+                Logger.log(error.message);
+            } finally {
+                loading = false;
+                link.removeAttribute('aria-disabled');
+            }
+        };
+        const retry = event => {
+            if (!link.hasAttribute('href')) {
+                event.preventDefault();
+                load();
+            }
+        };
+        link.addEventListener('click', retry);
+        link.addEventListener('keydown', event => {
+            if (event.key === 'Enter') retry(event);
+        });
+        load();
     }
 
     getDatesArray() {
