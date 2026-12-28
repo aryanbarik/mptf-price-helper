@@ -14,7 +14,7 @@ If the script opens as plain text, open the Tampermonkey dashboard, select **Uti
 
 Open an unusual item page on [Marketplace.tf](https://marketplace.tf/). The script adds a relevant sales table below the sales graph. Click **Get key prices** to calculate prices in keys, then **Copy table** to copy the results and item link. Enable a row's **Mean?** checkbox before fetching prices to use nearby dates when looking up key prices.
 
-Steam Community Market and Mannco.store buttons appear alongside the page's backpack.tf link and open the matching item pages. Mannco.store links resolve through schema.autobot.tf so unusual effects are included. Allow access to that domain if Tampermonkey asks. If a lookup fails, click the Mannco.store button to retry.
+Steam Community Market and Mannco.store buttons appear alongside the page's backpack.tf link and open the matching item pages. For unusuals, the Steam button opens the item's shared Unusual page filtered by the effect. Mannco.store links resolve through schema.autobot.tf so unusual effects are included. Allow access to that domain if Tampermonkey asks. If a lookup fails, click the Mannco.store button to retry.
 
 The pricing table runs only on unusual item pages by default. Sign in to Marketplace.tf before fetching key prices.
 

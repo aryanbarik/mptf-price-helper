@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MPTF Pricing Helper
 // @namespace    https://steamcommunity.com/profiles/76561198967088046
-// @version      1.3.10
+// @version      1.3.11
 // @description  Does all the job of checking and calculating prices for suggesions
 // @author       eeek
 // @match        https://marketplace.tf/items/tf2*
@@ -154,6 +154,32 @@ class ManncoLinkService {
     }
 }
 
+class SteamLinkService {
+    // Steam keeps every effect of an unusual on one "Unusual X" page, and its
+    // "Filter Listings" bar (q) narrows that page to one effect.
+    static async getUnusualUrl(sku) {
+        const [defindex, quality, ...modifiers] = sku.split(';');
+        const effect = modifiers.find(part => /^u\d+$/.test(part));
+        if (!effect) return null;
+        // Steam names omit craftability. Unusual skins have quality 15 or 11
+        // in their SKU, but Steam still calls them Unusual.
+        const rest = modifiers.filter(part => part !== effect && !['uncraftable', 'untradable', 'strange'].includes(part));
+        const strange = quality === '11' || modifiers.includes('strange');
+        const [pooledName, effectItemName] = await Promise.all([
+            ManncoLinkService.getItemName([defindex, '5', ...rest].join(';')),
+            ManncoLinkService.getItemName([defindex, '5', effect, ...rest].join(';')),
+        ]);
+        const plainName = pooledName.replace(/^Unusual /, '');
+        if (plainName === pooledName || !effectItemName.endsWith(` ${plainName}`)) {
+            throw new Error('Could not resolve the Steam listing name.');
+        }
+        const effectName = effectItemName.slice(0, -plainName.length - 1);
+        const params = new URLSearchParams({appid: '440', q: effectName, sort: '0', dir: '0'});
+        const listing = encodeURIComponent((strange ? 'Strange ' : '') + pooledName);
+        return `https://steamcommunity.com/market/listings/440/${listing}?${params}`;
+    }
+}
+
 //Creates table, fills it with relevant data. This one will call API
 class UIService{
     constructor() {
@@ -194,7 +220,11 @@ class UIService{
             }
         }
         if (steamLink) {
-            steamLink.href = normalizeSteamListingUrl(steamLink.href, decodeURIComponent(window.location.pathname.split('/').pop()));
+            const sku = decodeURIComponent(window.location.pathname.split('/').pop());
+            steamLink.href = normalizeSteamListingUrl(steamLink.href, sku);
+            SteamLinkService.getUnusualUrl(sku)
+                .then(url => { if (url) steamLink.href = url; })
+                .catch(error => Logger.log(error.message));
             steamLink.textContent = 'Steam Community Market';
             styleButton(steamLink);
         }
